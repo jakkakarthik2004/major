@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RAG Chatbot Test - VNR VJIET</title>
+    <link rel="stylesheet" href="chatbot.css">
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            margin: 0;
+            padding: 20px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+        }
+        .test-container {
+            max-width: 800px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 15px;
+            padding: 30px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.2);
+        }
+        h1 {
+            color: #667eea;
+            text-align: center;
+            margin-bottom: 10px;
+        }
+        .subtitle {
+            text-align: center;
+            color: #666;
+            margin-bottom: 30px;
+        }
+        .info-box {
+            background: #f0f4ff;
+            border-left: 4px solid #667eea;
+            padding: 15px;
+            margin-bottom: 20px;
+            border-radius: 5px;
+        }
+        .test-button {
+            background: #667eea;
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 16px;
+            margin: 5px;
+            transition: all 0.3s ease;
+        }
+        .test-button:hover {
+            background: #5568d3;
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4);
+        }
+        .test-button:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+            transform: none;
+        }
+        .test-queries {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin: 20px 0;
+        }
+        .status {
+            padding: 10px;
+            border-radius: 5px;
+            margin: 10px 0;
+        }
+        .status.success {
+            background: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+        }
+        .status.error {
+            background: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+        }
+        .status.info {
+            background: #d1ecf1;
+            color: #0c5460;
+            border: 1px solid #bee5eb;
+        }
+    </style>
+</head>
+<body>
+    <div class="test-container">
+        <h1>🤖 RAG Chatbot Test</h1>
+        <p class="subtitle">VNR VJIET Campus Assistant - Powered by Gemini</p>
+        
+        <div class="info-box">
+            <strong>ℹ️ Instructions:</strong><br>
+            1. Enter your Gemini API key below<br>
+            2. Click "Initialize RAG System"<br>
+            3. Test with sample queries or use the chatbot icon
+        </div>
+
+        <div style="margin: 20px 0;">
+            <label for="apiKeyInput" style="display: block; margin-bottom: 5px; font-weight: bold;">
+                Gemini API Key:
+            </label>
+            <input 
+                type="password" 
+                id="apiKeyInput" 
+                placeholder="Enter your Gemini API key..." 
+                style="width: 100%; padding: 10px; border: 2px solid #ddd; border-radius: 5px; font-size: 14px;"
+            />
+            <small style="color: #666;">
+                Get a free API key from: <a href="https://aistudio.google.com/app/apikey" target="_blank">Google AI Studio</a>
+            </small>
+        </div>
+
+        <button class="test-button" onclick="initializeSystem()">Initialize RAG System</button>
+        <button class="test-button" onclick="clearApiKey()">Clear Saved API Key</button>
+
+        <div id="statusDiv"></div>
+
+        <div style="margin-top: 30px;">
+            <h3>🧪 Test Queries</h3>
+            <p style="color: #666; font-size: 14px;">Click on any query to test the system:</p>
+            <div class="test-queries">
+                <button class="test-button" onclick="testQuery('Where is the library?')">Where is the library?</button>
+                <button class="test-button" onclick="testQuery('Tell me about CSE department')">CSE Department</button>
+                <button class="test-button" onclick="testQuery('What are the hostel facilities?')">Hostel Facilities</button>
+                <button class="test-button" onclick="testQuery('How can I get admission?')">Admissions</button>
+                <button class="test-button" onclick="testQuery('What companies visit for placements?')">Placements</button>
+                <button class="test-button" onclick="testQuery('Where is the cafeteria?')">Cafeteria Location</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Include chatbot scripts -->
+    <script src="config.js"></script>
+    <script src="knowledge-base.js"></script>
+    <script src="chatbot.js"></script>
+
+    <script>
+        let testChatbot = null;
+
+        // Load API key on page load
+        window.addEventListener('DOMContentLoaded', () => {
+            const savedKey = localStorage.getItem('gemini_api_key');
+            if (savedKey) {
+                document.getElementById('apiKeyInput').value = savedKey;
+                showStatus('API key found in storage. Click "Initialize RAG System" to start.', 'info');
+            }
+        });
+
+        async function initializeSystem() {
+            const apiKey = document.getElementById('apiKeyInput').value.trim();
+            
+            if (!apiKey) {
+                showStatus('Please enter a valid API key', 'error');
+                return;
+            }
+
+            // Save API key
+            localStorage.setItem('gemini_api_key', apiKey);
+
+            showStatus('Initializing RAG system... Please wait.', 'info');
+            
+            try {
+                testChatbot = new VNRCampusChatbot(apiKey);
+                await testChatbot.initialize();
+                showStatus('✅ RAG System initialized successfully! You can now test queries or use the chatbot icon.', 'success');
+            } catch (error) {
+                console.error('Initialization error:', error);
+                showStatus('❌ Initialization failed: ' + error.message, 'error');
+            }
+        }
+
+        async function testQuery(query) {
+            if (!testChatbot) {
+                showStatus('Please initialize the system first', 'error');
+                return;
+            }
+
+            showStatus(`🔄 Processing query: "${query}"`, 'info');
+
+            try {
+                const response = await testChatbot.chat(query);
+                showStatus(`✅ Response: ${response}`, 'success');
+            } catch (error) {
+                console.error('Query error:', error);
+                showStatus('❌ Query failed: ' + error.message, 'error');
+            }
+        }
+
+        function clearApiKey() {
+            localStorage.removeItem('gemini_api_key');
+            document.getElementById('apiKeyInput').value = '';
+            testChatbot = null;
+            showStatus('API key cleared. Please enter a new key.', 'info');
+        }
+
+        function showStatus(message, type) {
+            const statusDiv = document.getElementById('statusDiv');
+            statusDiv.className = `status ${type}`;
+            statusDiv.textContent = message;
+        }
+
+        // Also initialize the floating chatbot
+        setTimeout(() => {
+            const apiKey = localStorage.getItem('gemini_api_key');
+            if (apiKey) {
+                const chatbot = new VNRCampusChatbot(apiKey);
+                const chatbotUI = new ChatbotUI(chatbot);
+                console.log("Floating chatbot initialized");
+            }
+        }, 1000);
+    </script>
+</body>
+</html>
